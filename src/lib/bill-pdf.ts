@@ -155,8 +155,10 @@ export async function billPdf(opts: { bill: Bill; customer: Customer; items: Del
   rrect(page, px, y - boxH, pw, boxH, 6, { fill: SKY, border: LINE, bw: 1.2 });
   if (cal) page.drawImage(cal, { x: px + 14, y: y - 33, width: 26, height: 22 });
   t(page, "Billing Period", px + 48, y - 27, 14, f.bold, INK);
-  tc(page, `01-${MON[mm - 1]}-${yy} to ${lastDay}-${MON[mm - 1]}-${yy}`, px + pw / 2, y - 51, 10.5, f.bold, INK);
-  tc(page, `(${lastDay} Days)`, px + pw / 2, y - 66, 10.5, f.reg, INK);
+  // A bill made during the month covers 1st → today; a finished month covers the whole month
+  const endDay = today.slice(0, 7) === bill.month ? Number(today.slice(8, 10)) : lastDay;
+  tc(page, `01-${MON[mm - 1]}-${yy} to ${String(endDay).padStart(2, "0")}-${MON[mm - 1]}-${yy}`, px + pw / 2, y - 51, 10.5, f.bold, INK);
+  tc(page, `(${endDay} ${endDay === 1 ? "Day" : "Days"}${endDay < lastDay ? " so far" : ""})`, px + pw / 2, y - 66, 10.5, f.reg, INK);
   y -= boxH + 10;
 
   // ---------- Fixed blocks below the table (sizes decide room for rows) ----------
