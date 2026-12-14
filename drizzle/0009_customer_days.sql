@@ -1,0 +1,1 @@
+ALTER TABLE "customers" ADD COLUMN "days" text DEFAULT '' NOT NULL;

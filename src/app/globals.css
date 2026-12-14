@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #086aa7;      /* AQUA blue */
+  --color-brand-dark: #06578a;
+  --color-brand-ink: #0d2b5e;  /* logo navy */
+  --color-brand-light: #dff1fb;
+  --color-brand-tint: #eff8fd;
+  --color-leaf: #6cc24a;      /* NATURE green (light) */
+  --color-leaf-ink: #077143;  /* NATURE green */
+  --color-aqua: #049dd7;      /* logo water blue */
+  --color-aqua-soft: #d3eef9;
+  --color-ocean: #0d2b5e;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@utility card { @apply rounded-2xl border border-slate-200 bg-white; }
+@utility btn-primary { @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:opacity-50 bg-brand text-white hover:bg-brand-dark; }
+@utility btn-outline { @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:opacity-50 border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
+@utility btn-danger { @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:opacity-50 border border-red-200 bg-white text-red-700 hover:bg-red-50; }
+@utility input { @apply h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand-light; }
+@utility label { @apply mb-1 block text-sm font-medium text-slate-700; }
+
+@utility brand-gradient { background-image: linear-gradient(135deg, #0d2b5e 0%, #086aa7 50%, #049dd7 100%); }
+@utility lift { @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-sky-900/10; }

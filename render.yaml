@@ -1,0 +1,28 @@
+# Render Blueprint: New > Blueprint > pick this repo.
+# Database: use a free Supabase or Neon Postgres (they don't expire) and paste its URL
+# into DATABASE_URL when Render asks. Render's own free Postgres is deleted after 30 days.
+services:
+  - type: web
+    name: aqua-nature
+    runtime: node
+    region: singapore          # closest Render region to Pakistan
+    plan: free                 # change to "starter" (~$7/month) for always-on daily use
+    buildCommand: npm ci && npm run build
+    startCommand: npm start    # runs database migrations, then starts the app
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false            # paste your Postgres connection string
+      - key: APP_PASSWORD
+        sync: false            # owner's first password (login "nouman"), used only if ADMIN_PASSWORD is empty
+      - key: SUPERADMIN_PASSWORD
+        sync: false            # PokitBio's first password (login "pokitbio")
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: WA_DRY_RUN
+        value: "true"          # free WhatsApp mode; the paid API stays off
