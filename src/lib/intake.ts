@@ -12,7 +12,7 @@ export type IncomingMessage = {
   waId?: string | null; source: "group" | "paste"; chat?: string;
   fromPhone?: string; fromName?: string; text: string; sentAt?: Date | null;
 };
-export type IntakeResult = { status: "order" | "check" | "ignored" | "duplicate"; callId?: number; customer?: string; items?: string };
+export type IntakeResult = { status: "order" | "check" | "ignored" | "duplicate"; callId?: number; customer?: string; items?: string; newCustomer?: boolean };
 
 const clean = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 
@@ -49,7 +49,7 @@ export function matchCustomer(p: Parsed, text: string, fromPhone: string, list: 
   return null;
 }
 
-/** One WhatsApp message in: saved, and turned into an order on the Calls board when it is one. */
+/** One WhatsApp message in: saved, and turned into an order on the Orders board when it is one (other chat is skipped). */
 export async function intakeMessage(m: IncomingMessage): Promise<IntakeResult> {
   const text = m.text.trim().slice(0, 1000);
   if (!text) return { status: "ignored" };
@@ -68,14 +68,12 @@ export async function intakeMessage(m: IncomingMessage): Promise<IntakeResult> {
     return { status: "ignored" };
   }
   const list = await db.select().from(customers);
-  const c = matchCustomer(p, text, fromPhone, list);
+  const known = matchCustomer(p, text, fromPhone, list);
   const items = itemsText(p.qty);
-  if (!c) {
-    await db.insert(waMessages).values({ ...base, status: "check" }).onConflictDoNothing();
-    await notify("WhatsApp order to check", `${items} · "${text.slice(0, 80)}"`);
-    return { status: "check", items };
-  }
-  const who = m.source === "paste" ? "office (pasted)" : `WhatsApp: ${m.fromName || (fromPhone ? `+${fromPhone}` : "group")}`;
+  // Not a known customer: still an order. The caller is added as a new customer from what the message says,
+  // so the order reaches the riders straight away; the office can fix the name and address later.
+  const c = known ?? await newCustomerFrom(p, text, fromPhone, m.fromName ?? "");
+  const who = (m.source === "paste" ? "office (pasted)" : `WhatsApp: ${m.fromName || (fromPhone ? `+${fromPhone}` : "group")}`) + (known ? "" : " · new customer");
   const callId = await db.transaction(async (tx) => {
     const [call] = await tx.insert(calls).values({
       customerId: c.id, ...p.qty, note: text.slice(0, 200), source: "group", createdBy: who.slice(0, 60),
@@ -86,7 +84,21 @@ export async function intakeMessage(m: IncomingMessage): Promise<IntakeResult> {
   }).catch(() => null);
   if (!callId) return { status: "duplicate" };
   await notify("New order from WhatsApp", `${c.name} · ${[c.address, c.society].filter(Boolean).join(", ")} · ${items}`);
-  return { status: "order", callId, customer: c.name, items };
+  return { status: "order", callId, customer: c.name, items, newCustomer: !known };
+}
+
+/** A caller the app doesn't know yet: saved as a customer from the message (house, street, area words, phone). */
+async function newCustomerFrom(p: Parsed, text: string, fromPhone: string, fromName: string): Promise<Customer> {
+  const phone = p.phones[0] ?? "";
+  // Address: what the message says, minus the bottle part ("Canal road H# 77 nayi customer hai, 2 bottle" → "Canal road H# 77 nayi customer hai")
+  const address = text.split(/\n/)[0].replace(/[,+]?\s*\b\d+\s*(?:bottles?|botal\w*|cans?|dispen\w*|peti|cartons?|ltr|l)\b.*$/i, "").trim().slice(0, 120) || text.slice(0, 120);
+  const house = p.house ? `House ${p.house}${p.street ? `, St ${p.street}` : ""}` : "";
+  const name = (house || (phone ? `+${phone}` : "") || "New customer").slice(0, 60);
+  const [c] = await db.insert(customers).values({
+    name: `${name} (new)`, phone, society: "", address, days: "-",
+    notes: `Added automatically from a WhatsApp order${fromName || fromPhone ? ` sent by ${fromName || `+${fromPhone}`}` : ""}: "${text.slice(0, 200)}"`,
+  }).returning();
+  return c;
 }
 
 async function notify(title: string, body: string) {

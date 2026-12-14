@@ -81,7 +81,7 @@ export default function CallBoard({ initial, customers, areas, business, me }: {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold">Calls &amp; orders</h1>
+          <h1 className="text-2xl font-bold">Orders</h1>
           <p className="flex items-center gap-1.5 text-xs text-slate-600">
             <span className={`inline-block size-2 rounded-full ${live ? "animate-pulse bg-green-500" : "bg-red-500"}`} aria-hidden="true" />
             {live ? "Live · updates every 5 seconds" : "Offline · retrying…"}
@@ -90,7 +90,7 @@ export default function CallBoard({ initial, customers, areas, business, me }: {
         <div className="flex flex-wrap gap-2">
           {me.office && <button className="btn-outline" onClick={() => { setPasteOpen((v) => !v); setFormOpen(false); }} aria-expanded={pasteOpen}>💬 Paste WhatsApp message</button>}
           <button className="btn-primary" onClick={() => { setFormOpen((v) => !v); setPrefill(null); setPasteOpen(false); }} aria-expanded={formOpen}>
-            {formOpen ? "Close" : isRider ? "+ I'm nearby, I'll deliver" : "+ New call / order"}
+            {formOpen ? "Close" : isRider ? "+ I'm nearby, I'll deliver" : "+ New order"}
           </button>
         </div>
       </div>
@@ -139,7 +139,7 @@ export default function CallBoard({ initial, customers, areas, business, me }: {
         </p>
       )}
 
-      <Section title="Waiting for a rider" count={open.length} tone="bg-red-600" empty="No waiting orders. New calls appear here.">
+      <Section title="Waiting for a rider" count={open.length} tone="bg-red-600" empty="No waiting orders. New calls and WhatsApp orders appear here.">
         {open.map((c) => <CallCard key={c.id} c={c} me={me} now={now} riders={board.riders} onMsg={flash} onChange={refresh} />)}
       </Section>
 
@@ -147,7 +147,7 @@ export default function CallBoard({ initial, customers, areas, business, me }: {
         {going.map((c) => <CallCard key={c.id} c={c} me={me} now={now} riders={board.riders} onMsg={flash} onChange={refresh} />)}
       </Section>
 
-      <Section title="Delivered today" count={doneToday.length} tone="bg-green-600" empty="Nothing delivered from calls yet today.">
+      <Section title="Delivered today" count={doneToday.length} tone="bg-green-600" empty="Nothing delivered yet today.">
         {doneToday.map((c) => (
           <li key={c.id} className="card flex items-center justify-between gap-2 p-3 text-sm">
             <span className="min-w-0">
@@ -329,7 +329,7 @@ function NewOrder({ customers, areas, me, onSaved, prefill }: { customers: Cust[
 
   return (
     <section className="card space-y-3 p-4">
-      <h2 className="font-semibold">{prefill ? "Order from WhatsApp message" : me.role === "rider" ? "Customer called me / I'm nearby" : "New call or WhatsApp order"}</h2>
+      <h2 className="font-semibold">{prefill ? "Order from WhatsApp message" : me.role === "rider" ? "Customer called me / I'm nearby" : "New order (call or WhatsApp)"}</h2>
       {prefill && <p className="rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900">“{prefill.note}”<span className="block text-xs">Pick the customer (or fill in the new one), check the quantities, save.</span></p>}
       {!picked ? (
         <div>
@@ -401,12 +401,12 @@ function WaStatus({ wa, now, owner }: { wa: Board["wa"]; now: number; owner: boo
   const fresh = wa.seenAt && now - Date.parse(wa.seenAt) < 3 * 60_000;
   const on = wa.status === "connected" && fresh;
   if (!wa.status && !owner) return null;
-  const text = on ? `Reading WhatsApp group “${wa.group}”` : wa.status === "qr" ? "WhatsApp group: scan the QR code to link" : wa.status === "no_group" ? "WhatsApp linked, but the order group wasn't found" : wa.status ? "WhatsApp group reader is offline" : "WhatsApp group not connected yet";
+  const text = on ? `Reading WhatsApp group “${wa.group}”` : wa.status === "qr" ? "WhatsApp group: scan the QR code to link" : wa.status === "no_group" ? "WhatsApp linked, but the order group wasn't found" : wa.status ? "WhatsApp group reader is offline" : "WhatsApp group not connected yet: orders come from calls only";
   return (
     <p className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${on ? "bg-green-50 text-green-800" : "bg-slate-100 text-slate-700"}`}>
       <span className={`inline-block size-2 rounded-full ${on ? "bg-green-500" : "bg-slate-400"}`} aria-hidden="true" />
       <span className="flex-1">{text}</span>
-      {owner && <a href="/whatsapp" className="text-brand underline">Set up</a>}
+      {owner && <a href="/whatsapp" className="text-brand underline">{on ? "Details" : "Connect"}</a>}
     </p>
   );
 }
@@ -427,14 +427,13 @@ function PasteBox({ onDone }: { onDone: (m: string) => void }) {
   const send = (t: string) => start(async () => {
     const r = await pasteMessage(t);
     if (r.error) { onDone(r.error); return; }
-    if (r.status === "order") { onDone(`Order made: ${r.customer} · ${r.items}. Riders alerted.`); setText(""); }
-    else if (r.status === "check") { onDone(`Looks like an order (${r.items}) but the customer isn't known. See "Messages to check".`); setText(""); }
-    else onDone("Not an order (no bottles mentioned). Nothing to do.");
+    if (r.status === "order") { onDone(`Order made: ${r.customer} · ${r.items}.${r.newCustomer ? " New customer added: check the name and address in Customers." : ""} Riders alerted.`); setText(""); }
+    else onDone("Not an order (no bottles mentioned), so it was skipped.");
   });
   return (
     <section className="card space-y-3 p-4">
       <h2 className="font-semibold">Paste a WhatsApp message</h2>
-      <p className="text-xs text-slate-600">Messages in the linked WhatsApp group are read automatically. You can also paste any order message here: the app reads the customer and bottles the same way.</p>
+      <p className="text-xs text-slate-600">Orders from the linked WhatsApp group appear here by themselves. You can also paste any order message: the app reads the customer and bottles the same way. A message that isn&apos;t an order is skipped.</p>
       <label htmlFor="wa-paste" className="sr-only">WhatsApp message</label>
       <textarea id="wa-paste" className="input h-24 py-2" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Gulberg H# 10 do bottle bhej dein" maxLength={1000} />
       <div className="flex flex-wrap gap-2">

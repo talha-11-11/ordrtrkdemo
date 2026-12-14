@@ -32,7 +32,7 @@ export default async function WhatsAppPage() {
   return (
     <div className="space-y-4 lg:max-w-4xl">
       <AutoRefresh seconds={state === "qr" || state === "connecting" ? 4 : 15} />
-      <h1 className="text-2xl font-bold">WhatsApp order group</h1>
+      <div className="flex items-center justify-between gap-2"><h1 className="text-2xl font-bold">WhatsApp order group</h1><a href="/calls" className="btn-outline">← Orders</a></div>
 
       <section className="card space-y-3 p-4">
         <p className={`flex items-center gap-2 font-semibold ${state === "connected" ? "text-green-700" : "text-slate-800"}`}>
@@ -60,8 +60,9 @@ export default async function WhatsAppPage() {
         <ol className="list-decimal space-y-1 pl-5 text-slate-700">
           <li>A spare WhatsApp number (not the main business number) is added to the order group.</li>
           <li>The reader on the laptop is linked to that phone like WhatsApp Web (scan the QR above once).</li>
-          <li>Every new message in that one group is read. Orders go straight onto the Calls board and riders get a beep and notification.</li>
-          <li>If the customer can&apos;t be recognised, the message waits under “WhatsApp messages to check” for the office.</li>
+          <li>Every new message in that one group is read. Orders go straight onto the Orders screen and riders get a beep and notification.</li>
+          <li>If the customer isn&apos;t known yet, the order is still made and the caller is added as a new customer (marked “new”) for the office to complete.</li>
+          <li>Messages that aren&apos;t orders (greetings, “ok”, “delivered”) are skipped.</li>
           <li>The reader never sends anything and ignores all other chats.</li>
         </ol>
       </section>

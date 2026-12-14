@@ -6,7 +6,7 @@ Everything else works like the Aqua Nature app: route, customers, payments, mont
 staff, expenses & profit, dashboard and reports.
 
 ## What's in it
-- **Calls board** (first screen after login, updates every 5 seconds, beeps on new orders):
+- **Orders** (one screen for phone calls, the WhatsApp order group and riders; first screen after login, updates every 5 seconds, beeps on new orders):
   - **Riders right now**: each rider shows *Free* or *Going to <customer · address> · 4 min ago*.
   - **Waiting for a rider**: new call / WhatsApp orders with Call, WhatsApp and Map buttons and **🛵 I'm going**.
     The first rider who taps it gets it; anyone else is told "Ali is already going there".
@@ -17,9 +17,10 @@ staff, expenses & profit, dashboard and reports.
   - Rider: **+ I'm nearby, I'll deliver**: makes the order already assigned to him, so the others see he is going.
 - **Products**: 19L Standard, 19L Dispenser, 1.5L bottle (+6 button), 500ml bottle (+12 button). Prices in Settings.
 - **WhatsApp order group**: every new message in the plant's order group is read automatically. Orders become cards on
-  the Calls board (customer found by phone number, house + area, or name; bottles read from Roman Urdu, English or Urdu:
+  the Orders screen (customer found by phone number, house + area, or name; bottles read from Roman Urdu, English or Urdu:
   "Gulberg H# 10 do bottle", "1 dispenser + 1 peti 500ml", "گلبرگ مکان 25 دو بوتل"). Riders get the beep/notification.
-  Messages the app can't match wait under **WhatsApp messages to check** (one tap: Make order / Ignore).
+  An order from someone the app doesn't know still becomes an order: the caller is added as a new customer marked "(new)"
+  for the office to complete. Messages that aren't orders ("ok", "thanks", "delivered") are skipped.
   The office can also **Paste WhatsApp message** (sample messages included for the demo).
 - Deliveries from calls are normal deliveries: balances, bills, reports and the dashboard include them.
 
@@ -59,7 +60,7 @@ sends, ignores every other chat, doesn't show "online", and doesn't download old
 2. In `.env` set `WA_GROUP_NAME` (exact group name) and `WA_READER_SECRET` (long random text), then restart the app.
 3. With the app running, double-click **start-whatsapp.bat** (or `npm run whatsapp`).
 4. Log in as owner → **WhatsApp group** page → scan the QR with the spare phone (WhatsApp → Linked devices → Link a device).
-   The page then shows "Connected: reading the order group" and the Calls board shows a green WhatsApp line.
+   The page then shows "Connected: reading the order group" and the Orders screen shows a green WhatsApp line.
 5. Keep it running with pm2 too: `pm2 start npm --name water-whatsapp -- run whatsapp` and `pm2 save`.
 
 The link is kept in the `.whatsapp-auth` folder (private; delete it to unlink). If the phone logs the laptop out,

@@ -20,29 +20,29 @@ function WalletIcon({ className = "size-6" }: { className?: string }) {
   );
 }
 
-function PhoneIcon({ className = "size-6" }: { className?: string }) {
+/** Orders: a clipboard with a tick (calls, WhatsApp group and rider orders all land here). */
+function OrdersIcon({ className = "size-6" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z" />
+      <rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1" /><path d="m9 13 2 2 4-4" />
     </svg>
   );
 }
 
 /** phone: false = laptop sidebar only (bottom bar has room for six). */
 export const NAV_ITEMS = [
-  { href: "/calls", label: "Calls", Icon: PhoneIcon },
+  { href: "/calls", label: "Orders", Icon: OrdersIcon },
   { href: "/", label: "Route", Icon: RouteIcon },
   { href: "/customers", label: "Customers", Icon: UsersIcon },
   { href: "/payments", label: "Payments", Icon: CashIcon },
   { href: "/bills", label: "Bills", Icon: BillIcon },
   { href: "/staff", label: "Staff", Icon: StaffIcon, phone: false },
   { href: "/expenses", label: "Expenses", Icon: WalletIcon, phone: false },
-  { href: "/whatsapp", label: "WhatsApp group", Icon: PhoneIcon, phone: false },
   { href: "/dashboard", label: "Dashboard", Icon: ChartIcon },
 ];
 
 export const RIDER_ITEMS = [
-  { href: "/calls", label: "Calls", Icon: PhoneIcon },
+  { href: "/calls", label: "Orders", Icon: OrdersIcon },
   { href: "/", label: "Route", Icon: RouteIcon },
   { href: "/customers", label: "Customers", Icon: UsersIcon },
   { href: "/attendance", label: "Attendance", Icon: StaffIcon },
