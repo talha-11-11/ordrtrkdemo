@@ -16,6 +16,11 @@ staff, expenses & profit, dashboard and reports.
   - Office: **+ New call / order** (search an existing customer by name or phone, or fill in a new caller: saved as a customer).
   - Rider: **+ I'm nearby, I'll deliver**: makes the order already assigned to him, so the others see he is going.
 - **Products**: 19L Standard, 19L Dispenser, 1.5L bottle (+6 button), 500ml bottle (+12 button). Prices in Settings.
+- **WhatsApp order group**: every new message in the plant's order group is read automatically. Orders become cards on
+  the Calls board (customer found by phone number, house + area, or name; bottles read from Roman Urdu, English or Urdu:
+  "Gulberg H# 10 do bottle", "1 dispenser + 1 peti 500ml", "گلبرگ مکان 25 دو بوتل"). Riders get the beep/notification.
+  Messages the app can't match wait under **WhatsApp messages to check** (one tap: Make order / Ignore).
+  The office can also **Paste WhatsApp message** (sample messages included for the demo).
 - Deliveries from calls are normal deliveries: balances, bills, reports and the dashboard include them.
 
 ## Demo logins
@@ -45,6 +50,22 @@ On first start an empty database gets 30 sample customers, 2 weeks of deliveries
    Save. Cloudflare creates the DNS record itself. Open https://water-demo.pokitbio.com.
 6. **Keep it running after restarts** (optional, recommended): `npm i -g pm2 pm2-windows-startup`, then
    `pm2-startup install`, then in the folder `pm2 start npm --name water-demo -- run laptop` and `pm2 save`.
+
+## Connect the WhatsApp order group (laptop)
+Uses a **spare SIM** that is a member of the order group, linked to the laptop like WhatsApp Web. Read-only: it never
+sends, ignores every other chat, doesn't show "online", and doesn't download old chats.
+1. Put a spare number on a phone with WhatsApp and add it to the order group. Don't use the plant's main number:
+   linking via WhatsApp Web automation isn't officially allowed by WhatsApp, so keep any risk on a spare SIM.
+2. In `.env` set `WA_GROUP_NAME` (exact group name) and `WA_READER_SECRET` (long random text), then restart the app.
+3. With the app running, double-click **start-whatsapp.bat** (or `npm run whatsapp`).
+4. Log in as owner → **WhatsApp group** page → scan the QR with the spare phone (WhatsApp → Linked devices → Link a device).
+   The page then shows "Connected: reading the order group" and the Calls board shows a green WhatsApp line.
+5. Keep it running with pm2 too: `pm2 start npm --name water-whatsapp -- run whatsapp` and `pm2 save`.
+
+The link is kept in the `.whatsapp-auth` folder (private; delete it to unlink). If the phone logs the laptop out,
+the reader shows a new QR on the WhatsApp page.
+Why not Meta's official API? Its group feature needs a verified Official Business Account, allows only 8 members, and
+can't read an existing group, so it doesn't fit a local plant's order group.
 
 Updating later: replace the files, then `npm install`, `npm run build`, and restart (`pm2 restart water-demo`).
 Database changes are applied automatically at start.

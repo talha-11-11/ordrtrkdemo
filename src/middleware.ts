@@ -17,5 +17,5 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   // Everything except login, public bill links, cron (own secret), health, Next internals and public files.
-  matcher: ["/((?!login|b/|api/cron|api/health|_next/static|_next/image|favicon.ico|logo.png|pokitbio.png|pay/|manifest.webmanifest|robots.txt|apple-touch-icon.png|sw.js|offline.html|badge-96.png|api/ping|icon-.*\\.png).*)"],
+  matcher: ["/((?!login|b/|api/cron|api/whatsapp/intake|api/health|_next/static|_next/image|favicon.ico|logo.png|pokitbio.png|pay/|manifest.webmanifest|robots.txt|apple-touch-icon.png|sw.js|offline.html|badge-96.png|api/ping|icon-.*\\.png).*)"],
 };

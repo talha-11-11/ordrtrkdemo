@@ -8,6 +8,7 @@ import { normalizePhone } from "@/lib/format";
 import { itemsText } from "@/lib/products";
 import { sendPush } from "@/lib/push";
 import { isOffice, requireUser } from "@/lib/session";
+import { intakeMessage, markMessages, type IntakeResult } from "@/lib/intake";
 
 const { calls, customers, users } = schema;
 type Result = { ok?: true; error?: string; id?: number };
@@ -26,6 +27,8 @@ const newCallSchema = z.object({
   source: z.enum(["call", "whatsapp", "rider"]).default("call"),
   /** Rider: "I'm nearby, I'll take it" — the order is created already assigned to him. */
   goNow: z.boolean().default(false),
+  /** Made from a WhatsApp message the app couldn't match: marks that message handled. */
+  waMessageId: z.number().int().positive().optional(),
 });
 
 const riderName = (u: { name: string; username: string }) => u.name || u.username;
@@ -68,9 +71,10 @@ export async function newCall(input: z.input<typeof newCallSchema>): Promise<Res
   const going = d.goNow && me.role === "rider";
   const [row] = await db.insert(calls).values({
     customerId, std: d.std, disp: d.disp, b15: d.b15, b05: d.b05, note: d.note,
-    source: me.role === "rider" ? "rider" : d.source, createdBy: me.username,
+    source: d.waMessageId ? "group" : me.role === "rider" ? "rider" : d.source, createdBy: me.username,
     ...(going ? { status: "going", riderId: me.id, riderName: riderName(me), takenAt: new Date() } : {}),
   }).returning({ id: calls.id });
+  if (d.waMessageId) await markMessages([d.waMessageId], "done", row.id);
   revalidatePath("/calls");
   const where = [c.address, c.society].filter(Boolean).join(", ");
   const items = itemsText(d);
@@ -130,6 +134,22 @@ export async function cancelCall(id: number): Promise<Result> {
   if (!c || c.status === "delivered") return { error: "Can't cancel this order" };
   if (!isOffice(me) && c.createdBy !== me.username) return { error: "Only the office can cancel this order" };
   await db.update(calls).set({ status: "cancelled" }).where(eq(calls.id, id));
+  revalidatePath("/calls");
+  return { ok: true };
+}
+
+/** Office pastes a WhatsApp message (or tries one in the demo): read exactly like a group message. */
+export async function pasteMessage(text: string, fromName = ""): Promise<IntakeResult & { error?: string }> {
+  const me = await requireUser("office");
+  if (!text.trim()) return { status: "ignored", error: "Paste a message first" };
+  const r = await intakeMessage({ source: "paste", text: text.slice(0, 1000), fromName: fromName || me.name || me.username, chat: "Pasted" });
+  revalidatePath("/calls");
+  return r;
+}
+
+export async function ignoreMessage(id: number): Promise<Result> {
+  await requireUser("office");
+  await markMessages([id], "ignored");
   revalidatePath("/calls");
   return { ok: true };
 }

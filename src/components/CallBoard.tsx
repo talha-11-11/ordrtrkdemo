@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { assignCall, cancelCall, newCall, releaseCall, takeCall } from "@/app/call-actions";
+import { assignCall, cancelCall, ignoreMessage, newCall, pasteMessage, releaseCall, takeCall } from "@/app/call-actions";
 import { saveDelivery } from "@/app/actions";
-import type { Board, BoardCall } from "@/lib/calls";
+import type { Board, BoardCall, BoardCheck } from "@/lib/calls";
 import { PRODUCTS, ZERO, itemsText, totalQty, type Qty } from "@/lib/products";
 import { Stepper } from "./RouteList";
 
@@ -41,8 +41,10 @@ export default function CallBoard({ initial, customers, areas, business, me }: {
   const [now, setNow] = useState(() => Date.parse(initial.now));
   const [toast, setToast] = useState("");
   const [formOpen, setFormOpen] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [prefill, setPrefill] = useState<Prefill | null>(null);
   const [live, setLive] = useState(true);
-  const lastOpen = useRef(new Set(initial.calls.filter((c) => c.status === "open").map((c) => c.id)));
+  const lastOpen = useRef(new Set([...initial.calls.filter((c) => c.status === "open").map((c) => `c${c.id}`), ...initial.checks.map((m) => `m${m.id}`)]));
 
   const flash = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(""), 3000); }, []);
 
@@ -52,11 +54,12 @@ export default function CallBoard({ initial, customers, areas, business, me }: {
       if (!r.ok) { setLive(false); return; }
       const b = (await r.json()) as Board;
       const open = b.calls.filter((c) => c.status === "open");
-      if (open.some((c) => !lastOpen.current.has(c.id) && c.createdBy !== me.name)) ping();
-      lastOpen.current = new Set(open.map((c) => c.id));
+      const keys = [...open.map((c) => `c${c.id}`), ...b.checks.map((m) => `m${m.id}`)];
+      if (keys.some((k) => !lastOpen.current.has(k))) ping();
+      lastOpen.current = new Set(keys);
       setBoard(b); setNow(Date.parse(b.now)); setLive(true);
     } catch { setLive(false); }
-  }, [me.name]);
+  }, []);
 
   useEffect(() => {
     const t = setInterval(refresh, 5000);
@@ -84,12 +87,30 @@ export default function CallBoard({ initial, customers, areas, business, me }: {
             {live ? "Live · updates every 5 seconds" : "Offline · retrying…"}
           </p>
         </div>
-        <button className="btn-primary" onClick={() => setFormOpen((v) => !v)} aria-expanded={formOpen}>
-          {formOpen ? "Close" : isRider ? "+ I'm nearby, I'll deliver" : "+ New call / order"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {me.office && <button className="btn-outline" onClick={() => { setPasteOpen((v) => !v); setFormOpen(false); }} aria-expanded={pasteOpen}>💬 Paste WhatsApp message</button>}
+          <button className="btn-primary" onClick={() => { setFormOpen((v) => !v); setPrefill(null); setPasteOpen(false); }} aria-expanded={formOpen}>
+            {formOpen ? "Close" : isRider ? "+ I'm nearby, I'll deliver" : "+ New call / order"}
+          </button>
+        </div>
       </div>
 
-      {formOpen && <NewOrder customers={customers} areas={areas} me={me} onSaved={(m) => { setFormOpen(false); flash(m); refresh(); }} />}
+      <WaStatus wa={board.wa} now={now} owner={me.role === "admin" || me.role === "superadmin"} />
+
+      {pasteOpen && <PasteBox onDone={(m) => { flash(m); refresh(); }} />}
+
+      {formOpen && <NewOrder key={prefill?.waMessageId ?? "new"} prefill={prefill} customers={customers} areas={areas} me={me}
+        onSaved={(m) => { setFormOpen(false); setPrefill(null); flash(m); refresh(); }} />}
+
+      {board.checks.length > 0 && (
+        <Section title="WhatsApp messages to check" count={board.checks.length} tone="bg-violet-600" empty="">
+          {board.checks.map((m) => (
+            <CheckCard key={m.id} m={m} now={now} office={me.office}
+              onMake={() => { setPrefill({ waMessageId: m.id, note: m.text.slice(0, 200), items: { std: m.std, disp: m.disp, b15: m.b15, b05: m.b05 } }); setFormOpen(true); setPasteOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+              onMsg={flash} onChange={refresh} />
+          ))}
+        </Section>
+      )}
 
       {/* Who is going where */}
       <section aria-label="Riders" className="card p-3">
@@ -183,7 +204,7 @@ function CallCard({ c, me, now, riders, onMsg, onChange }: {
           <p className="text-sm text-slate-700">{[c.address, c.society].filter(Boolean).join(", ") || "—"}</p>
           {c.landmark && <p className="text-xs text-slate-600">📍 {c.landmark}</p>}
           <p className="mt-1 text-xs text-slate-600">
-            {c.source === "whatsapp" ? "💬 WhatsApp" : c.source === "rider" ? "🛵 Rider" : "📞 Call"} · {ago(c.createdAt, now)} · by {c.createdBy}
+            {c.source === "group" ? "👥 WhatsApp group" : c.source === "whatsapp" ? "💬 WhatsApp" : c.source === "rider" ? "🛵 Rider" : "📞 Call"} · {ago(c.createdAt, now)} · by {c.createdBy}
             {c.balance > 0 && <> · <b className="text-red-700">owes {rs(c.balance)}</b></>}
           </p>
         </div>
@@ -279,13 +300,13 @@ function DeliverPanel({ c, onMsg, onChange }: { c: BoardCall; onMsg: (m: string)
   );
 }
 
-function NewOrder({ customers, areas, me, onSaved }: { customers: Cust[]; areas: string[]; me: Me; onSaved: (m: string) => void }) {
+function NewOrder({ customers, areas, me, onSaved, prefill }: { customers: Cust[]; areas: string[]; me: Me; onSaved: (m: string) => void; prefill?: Prefill | null }) {
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<Cust | null>(null);
   const [fresh, setFresh] = useState({ name: "", phone: "", society: "", address: "", landmark: "" });
-  const [items, setItems] = useState<Qty>({ ...ZERO, std: 1 });
+  const [items, setItems] = useState<Qty>(prefill && totalQty(prefill.items) ? prefill.items : { ...ZERO, std: 1 });
   const [source, setSource] = useState<"call" | "whatsapp">("call");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(prefill?.note ?? "");
   const [goNow, setGoNow] = useState(me.role === "rider");
   const [err, setErr] = useState("");
   const [pending, start] = useTransition();
@@ -300,7 +321,7 @@ function NewOrder({ customers, areas, me, onSaved }: { customers: Cust[]; areas:
     setErr("");
     const r = await newCall({
       ...(picked ? { customerId: picked.id } : { ...fresh, phone: fresh.phone || (/^\d{10,12}$/.test(q.replace(/\D/g, "")) ? q : "") }),
-      ...items, note, source, goNow,
+      ...items, note, source, goNow, ...(prefill ? { waMessageId: prefill.waMessageId } : {}),
     });
     if (r.error) { setErr(r.error); return; }
     onSaved(goNow ? "Saved. Other riders can see you are going." : "Order saved. Riders can see it now.");
@@ -308,7 +329,8 @@ function NewOrder({ customers, areas, me, onSaved }: { customers: Cust[]; areas:
 
   return (
     <section className="card space-y-3 p-4">
-      <h2 className="font-semibold">{me.role === "rider" ? "Customer called me / I'm nearby" : "New call or WhatsApp order"}</h2>
+      <h2 className="font-semibold">{prefill ? "Order from WhatsApp message" : me.role === "rider" ? "Customer called me / I'm nearby" : "New call or WhatsApp order"}</h2>
+      {prefill && <p className="rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900">“{prefill.note}”<span className="block text-xs">Pick the customer (or fill in the new one), check the quantities, save.</span></p>}
       {!picked ? (
         <div>
           <label htmlFor="call-q" className="label">Customer (name, phone or house)</label>
@@ -370,5 +392,74 @@ function NewOrder({ customers, areas, me, onSaved }: { customers: Cust[]; areas:
         {pending ? "Saving…" : goNow ? "🛵 Save · I'm going" : "Save order · tell riders"}
       </button>
     </section>
+  );
+}
+
+type Prefill = { waMessageId: number; note: string; items: Qty };
+
+function WaStatus({ wa, now, owner }: { wa: Board["wa"]; now: number; owner: boolean }) {
+  const fresh = wa.seenAt && now - Date.parse(wa.seenAt) < 3 * 60_000;
+  const on = wa.status === "connected" && fresh;
+  if (!wa.status && !owner) return null;
+  const text = on ? `Reading WhatsApp group “${wa.group}”` : wa.status === "qr" ? "WhatsApp group: scan the QR code to link" : wa.status === "no_group" ? "WhatsApp linked, but the order group wasn't found" : wa.status ? "WhatsApp group reader is offline" : "WhatsApp group not connected yet";
+  return (
+    <p className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${on ? "bg-green-50 text-green-800" : "bg-slate-100 text-slate-700"}`}>
+      <span className={`inline-block size-2 rounded-full ${on ? "bg-green-500" : "bg-slate-400"}`} aria-hidden="true" />
+      <span className="flex-1">{text}</span>
+      {owner && <a href="/whatsapp" className="text-brand underline">Set up</a>}
+    </p>
+  );
+}
+
+const SAMPLES = [
+  "Gulberg H# 10 do bottle bhej dein",
+  "Waqas store 1 dispenser + 1 peti 500ml",
+  "Peoples colony house 31 street 8, teen bottle",
+  "Imran general store jinnah colony 5 can",
+  "گلبرگ مکان 25 گلی 6 دو بوتل",
+  "Canal road H# 77 nayi customer hai, 2 bottle",
+  "Zubair: done, delivered",
+];
+
+function PasteBox({ onDone }: { onDone: (m: string) => void }) {
+  const [text, setText] = useState("");
+  const [pending, start] = useTransition();
+  const send = (t: string) => start(async () => {
+    const r = await pasteMessage(t);
+    if (r.error) { onDone(r.error); return; }
+    if (r.status === "order") { onDone(`Order made: ${r.customer} · ${r.items}. Riders alerted.`); setText(""); }
+    else if (r.status === "check") { onDone(`Looks like an order (${r.items}) but the customer isn't known. See "Messages to check".`); setText(""); }
+    else onDone("Not an order (no bottles mentioned). Nothing to do.");
+  });
+  return (
+    <section className="card space-y-3 p-4">
+      <h2 className="font-semibold">Paste a WhatsApp message</h2>
+      <p className="text-xs text-slate-600">Messages in the linked WhatsApp group are read automatically. You can also paste any order message here: the app reads the customer and bottles the same way.</p>
+      <label htmlFor="wa-paste" className="sr-only">WhatsApp message</label>
+      <textarea id="wa-paste" className="input h-24 py-2" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Gulberg H# 10 do bottle bhej dein" maxLength={1000} />
+      <div className="flex flex-wrap gap-2">
+        {SAMPLES.map((x) => (
+          <button key={x} type="button" className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-left text-xs text-slate-700 hover:border-brand" onClick={() => setText(x)}>{x}</button>
+        ))}
+      </div>
+      <button className="btn-primary w-full" disabled={pending || !text.trim()} onClick={() => send(text)}>{pending ? "Reading…" : "Read message"}</button>
+    </section>
+  );
+}
+
+function CheckCard({ m, now, office, onMake, onMsg, onChange }: { m: BoardCheck; now: number; office: boolean; onMake: () => void; onMsg: (s: string) => void; onChange: () => void }) {
+  const [pending, start] = useTransition();
+  return (
+    <li className="card min-w-0 space-y-2 border-violet-200 p-4">
+      <p className="text-xs text-slate-600">{m.source === "paste" ? "💬 Pasted" : "👥 WhatsApp group"} · {m.fromName || (m.fromPhone ? `+${m.fromPhone}` : "")} · {ago(m.createdAt, now)}</p>
+      <p className="rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-950">“{m.text}”</p>
+      <p className="text-sm"><b>{itemsText(m, true)}</b> · customer not found</p>
+      {office ? (
+        <div className="flex gap-2">
+          <button className="btn-primary h-10 flex-1" onClick={onMake}>Make order</button>
+          <button className="btn-outline h-10" disabled={pending} onClick={() => start(async () => { await ignoreMessage(m.id); onMsg("Message ignored"); onChange(); })}>Ignore</button>
+        </div>
+      ) : <p className="text-xs text-slate-500">The office will pick the customer.</p>}
+    </li>
   );
 }

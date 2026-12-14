@@ -1,6 +1,6 @@
 {
   "name": "aqua-nature",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -10,13 +10,17 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "tsx scripts/seed.ts",
-    "laptop": "node --env-file=.env scripts/migrate.mjs && node --env-file=.env node_modules/next/dist/bin/next start"
+    "laptop": "node --env-file=.env scripts/migrate.mjs && node --env-file=.env node_modules/next/dist/bin/next start",
+    "whatsapp": "node --env-file=.env scripts/whatsapp-reader.mjs"
   },
   "dependencies": {
+    "baileys": "^7.2.1",
     "drizzle-orm": "^0.45.4",
     "next": "15.5.29",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "server-only": "^0.0.1",
@@ -28,6 +32,7 @@
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",

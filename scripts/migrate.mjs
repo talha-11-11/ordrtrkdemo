@@ -129,6 +129,7 @@ async function seedDemo() {
     [-3, "Cans / bottles stock", 6000, 15, "New 19L cans"], [-1, "Electricity bill", 7200, null, ""]]) {
     await pool.query(`insert into expenses (date, category, amount, qty, note, created_by) values ($1,$2,$3,$4,$5,'owner')`, [pk(d), cat, amt, qty, note]);
   }
+  await pool.query(`insert into wa_messages (source, chat, from_name, text, status, std, created_at) values ('group', 'Blue Drop Orders', 'Owner', 'Canal road H# 77 nayi customer hai, 2 bottle', 'check', 2, $1)`, [mins(6)]);
   console.log(`Demo data added: 30 customers, ${riders.length} riders, today's calls`);
 }
 

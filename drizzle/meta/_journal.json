@@ -85,6 +85,13 @@
       "when": 1797242200342,
       "tag": "0011_products_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797244111154,
+      "tag": "0012_whatsapp_group",
+      "breakpoints": true
     }
   ]
 }

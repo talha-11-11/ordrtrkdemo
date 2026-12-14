@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { balances, getSettings, pricesFor } from "./data";
 import { pkToday } from "./dates";
+import { messagesToCheck } from "./intake";
 
 export type BoardCall = {
   id: number; status: "open" | "going" | "delivered" | "cancelled"; source: string;
@@ -19,7 +20,8 @@ export type BoardRider = {
   going: { callId: number; name: string; where: string; since: string }[];
   doneToday: number;
 };
-export type Board = { calls: BoardCall[]; riders: BoardRider[]; now: string; today: string };
+export type BoardCheck = { id: number; text: string; fromName: string; fromPhone: string; source: string; createdAt: string; std: number; disp: number; b15: number; b05: number };
+export type Board = { calls: BoardCall[]; riders: BoardRider[]; checks: BoardCheck[]; wa: { status: string; group: string; seenAt: string | null }; now: string; today: string };
 
 /** Start of today in Pakistan, as a UTC Date (timestamps are stored in UTC). */
 function pkDayStartUtc(today: string) {
@@ -30,7 +32,7 @@ function pkDayStartUtc(today: string) {
 export async function boardData(): Promise<Board> {
   const today = pkToday();
   const since = pkDayStartUtc(today);
-  const [rows, riders, s, bal] = await Promise.all([
+  const [rows, riders, s, bal, checks] = await Promise.all([
     db.select({ c: schema.calls, cu: schema.customers }).from(schema.calls)
       .innerJoin(schema.customers, eq(schema.customers.id, schema.calls.customerId))
       .where(or(inArray(schema.calls.status, ["open", "going"]), gte(schema.calls.createdAt, since), gte(schema.calls.deliveredAt, since)))
@@ -39,6 +41,7 @@ export async function boardData(): Promise<Board> {
       .where(and(eq(schema.users.role, "rider"), eq(schema.users.active, true))).orderBy(schema.users.name),
     getSettings(),
     balances(),
+    messagesToCheck(),
   ]);
   const calls: BoardCall[] = rows.map(({ c, cu }) => ({
     id: c.id, status: c.status as BoardCall["status"], source: c.source,
@@ -55,7 +58,11 @@ export async function boardData(): Promise<Board> {
       .map((c) => ({ callId: c.id, name: c.name, where: [c.address, c.society].filter(Boolean).join(", "), since: c.takenAt ?? c.createdAt })),
     doneToday: calls.filter((c) => c.status === "delivered" && c.riderId === r.id && c.deliveredAt && c.deliveredAt >= since.toISOString()).length,
   }));
-  return { calls, riders: board, now: new Date().toISOString(), today };
+  return {
+    calls, riders: board, now: new Date().toISOString(), today,
+    checks: checks.map((m) => ({ id: m.id, text: m.text, fromName: m.fromName, fromPhone: m.fromPhone, source: m.source, createdAt: m.createdAt.toISOString(), std: m.std, disp: m.disp, b15: m.b15, b05: m.b05 })),
+    wa: { status: s.waStatus, group: s.waGroup, seenAt: s.waSeenAt?.toISOString() ?? null },
+  };
 }
 
 /** Count of orders waiting for a rider (for the nav badge). */

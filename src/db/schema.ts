@@ -28,6 +28,13 @@ export const settings = pgTable("settings", {
   payBeforeDay: integer("pay_before_day").notNull().default(5),
   billNote: text("bill_note").notNull().default(""),
   cashNotifyPhone: text("cash_notify_phone").notNull().default(""), // customers who pay the rider in cash should WhatsApp this number
+  // WhatsApp group reader (laptop bridge reports here)
+  waStatus: text("wa_status").notNull().default(""), // "" | qr | connecting | connected | no_group | logged_out
+  waQr: text("wa_qr").notNull().default(""),
+  waGroup: text("wa_group").notNull().default(""),   // group subject being read
+  waGroups: text("wa_groups").notNull().default(""), // groups the linked phone is in (when the name doesn't match)
+  waPhone: text("wa_phone").notNull().default(""),
+  waSeenAt: timestamp("wa_seen_at"),
 });
 
 // App logins (v2). role: "superadmin" (PokitBio) | "admin" (business owner) | "rider" (v4: route + cash only)
@@ -244,3 +251,25 @@ export const calls = pgTable("calls", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => [index("calls_status_idx").on(t.status), index("calls_created_idx").on(t.createdAt)]);
 export type Call = typeof calls.$inferSelect;
+
+// Every WhatsApp group message read (or pasted by the office), and what the app did with it.
+// status: order (made an order) | check (looks like an order, office must pick the customer) | ignored | done (handled by hand)
+export const waMessages = pgTable("wa_messages", {
+  id: serial("id").primaryKey(),
+  waId: text("wa_id"), // WhatsApp message id (no duplicates)
+  source: text("source").notNull().default("group"), // group | paste
+  chat: text("chat").notNull().default(""),
+  fromPhone: text("from_phone").notNull().default(""),
+  fromName: text("from_name").notNull().default(""),
+  text: text("text").notNull(),
+  status: text("status").notNull().default("ignored"),
+  std: integer("std").notNull().default(0),
+  disp: integer("disp").notNull().default(0),
+  b15: integer("b15").notNull().default(0),
+  b05: integer("b05").notNull().default(0),
+  customerId: integer("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  callId: integer("call_id").references(() => calls.id, { onDelete: "set null" }),
+  sentAt: timestamp("sent_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [uniqueIndex("wa_messages_wa_id_uq").on(t.waId), index("wa_messages_status_idx").on(t.status)]);
+export type WaMessage = typeof waMessages.$inferSelect;

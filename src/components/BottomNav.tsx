@@ -37,6 +37,7 @@ export const NAV_ITEMS = [
   { href: "/bills", label: "Bills", Icon: BillIcon },
   { href: "/staff", label: "Staff", Icon: StaffIcon, phone: false },
   { href: "/expenses", label: "Expenses", Icon: WalletIcon, phone: false },
+  { href: "/whatsapp", label: "WhatsApp group", Icon: PhoneIcon, phone: false },
   { href: "/dashboard", label: "Dashboard", Icon: ChartIcon },
 ];
 
