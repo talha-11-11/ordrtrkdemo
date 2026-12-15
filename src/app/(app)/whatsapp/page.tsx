@@ -5,6 +5,7 @@ import { getSettings } from "@/lib/data";
 import { itemsText } from "@/lib/products";
 import { pageUser } from "@/lib/session";
 import AutoRefresh from "@/components/AutoRefresh";
+import { readerSeen } from "@/lib/wa-live";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,8 @@ export default async function WhatsAppPage() {
     getSettings(),
     db.select().from(schema.waMessages).orderBy(desc(schema.waMessages.createdAt)).limit(50),
   ]);
-  const fresh = s.waSeenAt && Date.now() - s.waSeenAt.getTime() < 3 * 60_000;
+  const seen = readerSeen(s.waSeenAt);
+  const fresh = seen && Date.now() - seen.getTime() < 3 * 60_000;
   const state = !s.waStatus ? "never" : !fresh && s.waStatus !== "logged_out" ? "offline" : s.waStatus;
   const qrSvg = state === "qr" && s.waQr ? await QRCode.toString(s.waQr, { type: "svg", margin: 1, width: 260 }) : null;
   const groups = s.waGroups ? s.waGroups.split("\n").filter(Boolean) : [];
@@ -40,7 +42,7 @@ export default async function WhatsAppPage() {
           {state === "never" ? "Not set up yet" : state === "offline" ? "Reader is not running on the laptop" : STATUS[state] ?? state}
         </p>
         {s.waGroup && state === "connected" && <p className="text-sm">Group: <b>{s.waGroup}</b>{s.waPhone && <> · linked phone +{s.waPhone}</>}</p>}
-        {s.waSeenAt && <p className="text-xs text-slate-500">Last heard from the reader: {fmt(s.waSeenAt)}</p>}
+        {seen && <p className="text-xs text-slate-500">Last heard from the reader: {fmt(seen)}</p>}
         {qrSvg && (
           <div className="space-y-2">
             <div className="w-fit rounded-xl border border-slate-200 bg-white p-2" dangerouslySetInnerHTML={{ __html: qrSvg }} />

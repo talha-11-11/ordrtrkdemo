@@ -32,6 +32,9 @@ let started = false;
 export function startBackgroundJobs() {
   if (started) return;
   started = true;
+  // Laptop hosting (JOBS_ON_DEMAND=true): no timers at all, so the database (Neon) can sleep when nobody uses the app.
+  // Morning reminders then don't send by themselves; they can still be sent through the /api/cron/reminders route.
+  if (process.env.JOBS_ON_DEMAND === "true") { console.log("Background jobs off (JOBS_ON_DEMAND)"); return; }
 
   const base = (process.env.RENDER_EXTERNAL_URL || process.env.APP_URL || "").replace(/\/$/, "");
   if (base && process.env.KEEP_AWAKE !== "false") {

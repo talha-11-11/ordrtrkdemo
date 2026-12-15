@@ -4,6 +4,7 @@ import { db, schema } from "@/db";
 import { balances, getSettings, pricesFor } from "./data";
 import { pkToday } from "./dates";
 import { messagesToCheck } from "./intake";
+import { readerSeen } from "./wa-live";
 
 export type BoardCall = {
   id: number; status: "open" | "going" | "delivered" | "cancelled"; source: string;
@@ -61,7 +62,7 @@ export async function boardData(): Promise<Board> {
   return {
     calls, riders: board, now: new Date().toISOString(), today,
     checks: checks.map((m) => ({ id: m.id, text: m.text, fromName: m.fromName, fromPhone: m.fromPhone, source: m.source, createdAt: m.createdAt.toISOString(), std: m.std, disp: m.disp, b15: m.b15, b05: m.b05 })),
-    wa: { status: s.waStatus, group: s.waGroup, seenAt: s.waSeenAt?.toISOString() ?? null },
+    wa: { status: s.waStatus, group: s.waGroup, seenAt: readerSeen(s.waSeenAt)?.toISOString() ?? null },
   };
 }
 
